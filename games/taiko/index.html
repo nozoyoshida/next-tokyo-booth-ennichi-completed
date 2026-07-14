@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>リズム太鼓 - RHYTHM TAIKO</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap');
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #07081a;
+      color: #eef0ff;
+      font-family: 'DotGothic16', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #cabinet {
+      width: 800px;
+      height: 600px;
+      background-color: #10122b;
+      border: 4px solid #2b2e5e;
+      box-shadow: 0 0 20px rgba(34, 224, 255, 0.3);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      padding: 20px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Title Screen styling */
+    #title-screen {
+      background-color: #07081a;
+      justify-content: space-between;
+      padding: 40px 20px;
+    }
+
+    #title-img {
+      max-width: 600px;
+      height: auto;
+      border: 2px solid #ff2bd6;
+      box-shadow: 0 0 15px rgba(255, 43, 214, 0.5);
+    }
+
+    .press-start {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 18px;
+      color: #ffc233;
+      text-shadow: 0 0 10px rgba(255, 194, 51, 0.8);
+      animation: blink 1s steps(2, start) infinite;
+      margin: 20px 0;
+    }
+
+    .instructions {
+      font-size: 14px;
+      color: #8e93c4;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .key-hint {
+      color: #22e0ff;
+      font-weight: bold;
+    }
+
+    /* Gameplay Screen */
+    #game-screen {
+      background-color: #07081a;
+      padding: 0;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Results Screen */
+    #results-screen {
+      background-color: #10122b;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    .results-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+
+    .results-clear {
+      color: #3dffa0;
+      text-shadow: 0 0 10px rgba(61, 255, 160, 0.8);
+    }
+
+    .results-fail {
+      color: #ff3b5c;
+      text-shadow: 0 0 10px rgba(255, 59, 92, 0.8);
+    }
+
+    .score-details {
+      display: grid;
+      grid-template-columns: 150px 100px;
+      row-gap: 8px;
+      font-size: 18px;
+      border-top: 2px solid #2b2e5e;
+      border-bottom: 2px solid #2b2e5e;
+      padding: 15px 0;
+      margin: 10px 0;
+    }
+
+    .label {
+      color: #8e93c4;
+    }
+
+    .val {
+      text-align: right;
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .perfect-color { color: #ff2bd6; }
+    .good-color { color: #22e0ff; }
+    .bad-color { color: #ffc233; }
+    .miss-color { color: #ff3b5c; }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="cabinet">
+    <!-- Title Screen -->
+    <div id="title-screen" class="screen active">
+      <div></div> <!-- Spacer for flex alignment -->
+      <img id="title-img" src="title.png" alt="Rhythm Taiko">
+      <div class="press-start">PRESS SPACE TO START</div>
+      <div class="instructions">
+        【操作方法】<br>
+        ドン（赤・太鼓の中心）: <span class="key-hint">F</span> または <span class="key-hint">J</span> キー<br>
+        カッ（青・太鼓のふち）: <span class="key-hint">D</span> または <span class="key-hint">K</span> キー<br>
+        ゲーム中リトライ: <span class="key-hint">R</span> キー<br>
+        <br>
+        <span style="color: #ff3b5c;">●</span>ドン と <span style="color: #22e0ff;">●</span>カッ が判定枠に重なるタイミングで叩こう！
+      </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <!-- Results Screen -->
+    <div id="results-screen" class="screen">
+      <div id="results-verdict" class="results-title results-clear">STAGE CLEAR</div>
+      <div class="score-details">
+        <div class="label">SCORE</div>
+        <div class="val" id="res-score">000000</div>
+        
+        <div class="label perfect-color">PERFECT</div>
+        <div class="val perfect-color" id="res-perfect">0</div>
+        
+        <div class="label good-color">GOOD</div>
+        <div class="val good-color" id="res-good">0</div>
+        
+        <div class="label bad-color">BAD</div>
+        <div class="val bad-color" id="res-bad">0</div>
+        
+        <div class="label miss-color">MISS</div>
+        <div class="val miss-color" id="res-miss">0</div>
+
+        <div class="label">MAX COMBO</div>
+        <div class="val" id="res-maxcombo">0</div>
+      </div>
+      <div class="press-start" style="font-size: 14px;">PRESS R TO RETRY</div>
+    </div>
+  </div>
+
+  <script>
+    // Audio Context Setup
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // Sound Synthesizers
+    function playDon() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      const now = audioCtx.currentTime;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 0.12);
+      
+      gain.gain.setValueAtTime(0.8, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+      
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function playKa() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      const now = audioCtx.currentTime;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(700, now);
+      osc.frequency.exponentialRampToValueAtTime(350, now + 0.05);
+      
+      gain.gain.setValueAtTime(0.5, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.05);
+      
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+
+    function playClick(isDownbeat) {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      const now = audioCtx.currentTime;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(isDownbeat ? 1000 : 700, now);
+      
+      gain.gain.setValueAtTime(isDownbeat ? 0.2 : 0.1, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.03);
+      
+      osc.start(now);
+      osc.stop(now + 0.04);
+    }
+
+    // Game variables & settings
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const BPM = 120;
+    const STEP_TIME = 60000 / (BPM * 4); // 125ms per pattern step
+    const SONG_DELAY = 2500; // delay in ms before notes start scrolling
+    const NOTE_SPEED = 0.4; // pixels per millisecond
+    const TARGET_X = 160;   // judgment line x coordinate
+    const NOTE_RADIUS = 22;
+
+    // Pattern definitions: 16 steps = 4 beats = 1 bar = 2 seconds
+    const patterns = {
+      A: ['don', '', '', '', 'ka', '', '', '', 'don', '', 'ka', '', 'don', '', '', ''],
+      B: ['don', '', 'don', '', 'ka', '', 'ka', '', 'don', 'don', 'ka', 'ka', 'don', '', 'ka', ''],
+      C: ['don', 'don', 'don', 'don', 'ka', 'ka', 'ka', 'ka', 'don', 'ka', 'don', 'ka', 'don', 'don', 'ka', ''],
+      D: ['don', 'ka', 'don', 'don', 'ka', 'don', 'ka', 'ka', 'don', 'don', 'ka', 'ka', 'don', 'ka', 'don', '']
+    };
+
+    // Full song sequence: 16 bars total = 32 seconds
+    const songSequence = ['A', 'A', 'B', 'B', 'C', 'C', 'D', 'D', 'A', 'A', 'B', 'B', 'C', 'C', 'D', 'D'];
+
+    // State machine
+    let gameState = 'title'; // 'title', 'playing', 'results'
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let groove = 50; // starts at 50, range 0-100. Target is >= 70
+    let perfectCount = 0;
+    let goodCount = 0;
+    let badCount = 0;
+    let missCount = 0;
+
+    let notes = [];
+    let feedbacks = [];
+    let keyStates = {
+      d: false, // Ka left
+      f: false, // Don left
+      j: false, // Don right
+      k: false  // Ka right
+    };
+
+    let startTime = 0;
+    let lastTime = 0;
+    let nextBeatTime = SONG_DELAY;
+    let beatIndex = 0;
+    let totalDuration = 0;
+    let animationFrameId = null;
+
+    // Initialize/Reset Chart
+    function buildChart() {
+      notes = [];
+      let globalStep = 0;
+      
+      songSequence.forEach(patName => {
+        const pat = patterns[patName];
+        pat.forEach(step => {
+          if (step) {
+            notes.push({
+              time: SONG_DELAY + globalStep * STEP_TIME,
+              type: step, // 'don' or 'ka'
+              hit: false,
+              judgment: null
+            });
+          }
+          globalStep++;
+        });
+      });
+
+      // Add a final epic double note at the end of the song
+      totalDuration = SONG_DELAY + globalStep * STEP_TIME + 1500;
+      notes.push({
+        time: SONG_DELAY + globalStep * STEP_TIME + 250,
+        type: 'don',
+        hit: false,
+        judgment: null
+      });
+      notes.push({
+        time: SONG_DELAY + globalStep * STEP_TIME + 500,
+        type: 'ka',
+        hit: false,
+        judgment: null
+      });
+    }
+
+    // Feedback Manager
+    function addFeedback(text, rating) {
+      // rating can be 'perfect', 'good', 'bad', 'miss'
+      feedbacks.push({
+        text: text.toUpperCase(),
+        rating: rating,
+        y: 200, // standard y position above the track
+        opacity: 1.0,
+        scale: 1.2
+      });
+    }
+
+    // Input handlers
+    window.addEventListener('keydown', e => {
+      const key = e.key.toLowerCase();
+
+      // Retry anytime with R
+      if (key === 'r') {
+        initAudio();
+        startGame();
+        return;
+      }
+
+      if (gameState === 'title') {
+        if (e.key === ' ' || e.key === 'Enter') {
+          initAudio();
+          startGame();
+        }
+        return;
+      }
+
+      if (gameState === 'results') {
+        return; // press R is already handled above
+      }
+
+      if (gameState === 'playing') {
+        // Prevent key repeats
+        if (e.repeat) return;
+
+        let hitType = null;
+        if (key === 'f' || key === 'j') {
+          keyStates[key] = true;
+          hitType = 'don';
+          playDon();
+        } else if (key === 'd' || key === 'k') {
+          keyStates[key] = true;
+          hitType = 'ka';
+          playKa();
+        }
+
+        if (hitType) {
+          judgeHit(hitType);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      const key = e.key.toLowerCase();
+      if (key in keyStates) {
+        keyStates[key] = false;
+      }
+    });
+
+    // Start/Restart Game logic
+    function startGame() {
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      groove = 50;
+      perfectCount = 0;
+      goodCount = 0;
+      badCount = 0;
+      missCount = 0;
+      feedbacks = [];
+      beatIndex = 0;
+      nextBeatTime = SONG_DELAY;
+
+      buildChart();
+
+      // Transition screen
+      document.getElementById('title-screen').classList.remove('active');
+      document.getElementById('results-screen').classList.remove('active');
+      document.getElementById('game-screen').classList.add('active');
+
+      gameState = 'playing';
+      startTime = performance.now();
+      lastTime = startTime;
+
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // Collision & Timing Judgment
+    function judgeHit(type) {
+      const elapsed = performance.now() - startTime;
+      
+      // Find the first active (unhit & unjudged) note of the matching type
+      const targetNote = notes.find(n => !n.hit && n.judgment === null && n.type === type);
+      if (!targetNote) return;
+
+      const diff = targetNote.time - elapsed;
+      const absDiff = Math.abs(diff);
+
+      // Hit windows (in ms)
+      const PERFECT_WINDOW = 45;
+      const GOOD_WINDOW = 100;
+      const BAD_WINDOW = 180;
+
+      if (absDiff <= BAD_WINDOW) {
+        targetNote.hit = true;
+        
+        if (absDiff <= PERFECT_WINDOW) {
+          targetNote.judgment = 'perfect';
+          perfectCount++;
+          combo++;
+          score += 1000 + combo * 10;
+          groove = Math.min(100, groove + 3);
+          addFeedback('PERFECT', 'perfect');
+        } else if (absDiff <= GOOD_WINDOW) {
+          targetNote.judgment = 'good';
+          goodCount++;
+          combo++;
+          score += 500 + combo * 5;
+          groove = Math.min(100, groove + 1);
+          addFeedback('GOOD', 'good');
+        } else {
+          targetNote.judgment = 'bad';
+          badCount++;
+          combo = 0;
+          groove = Math.max(0, groove - 3);
+          addFeedback('BAD', 'bad');
+        }
+        
+        if (combo > maxCombo) maxCombo = combo;
+      }
+    }
+
+    // End Game -> Results
+    function endGame() {
+      gameState = 'results';
+      
+      const pass = (groove >= 70);
+      const verdictEl = document.getElementById('results-verdict');
+      if (pass) {
+        verdictEl.textContent = 'STAGE CLEAR';
+        verdictEl.className = 'results-title results-clear';
+      } else {
+        verdictEl.textContent = 'STAGE FAILED';
+        verdictEl.className = 'results-title results-fail';
+      }
+
+      document.getElementById('res-score').textContent = String(score).padStart(6, '0');
+      document.getElementById('res-perfect').textContent = perfectCount;
+      document.getElementById('res-good').textContent = goodCount;
+      document.getElementById('res-bad').textContent = badCount;
+      document.getElementById('res-miss').textContent = missCount;
+      document.getElementById('res-maxcombo').textContent = maxCombo;
+
+      document.getElementById('game-screen').classList.remove('active');
+      document.getElementById('results-screen').classList.add('active');
+    }
+
+    // Main Game Loop
+    function gameLoop(timestamp) {
+      if (gameState !== 'playing') return;
+
+      const elapsed = timestamp - startTime;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Play rhythm guide clicks
+      if (elapsed >= nextBeatTime) {
+        const isDownbeat = (beatIndex % 4 === 0);
+        playClick(isDownbeat);
+        beatIndex++;
+        nextBeatTime = SONG_DELAY + beatIndex * 500; // 500ms per beat
+      }
+
+      // Check for auto-misses (notes that scrolled past target without being hit)
+      const MISS_WINDOW = 180;
+      notes.forEach(note => {
+        if (!note.hit && note.judgment === null && elapsed > note.time + MISS_WINDOW) {
+          note.judgment = 'miss';
+          missCount++;
+          combo = 0;
+          groove = Math.max(0, groove - 5);
+          addFeedback('MISS', 'miss');
+        }
+      });
+
+      // Check if song has ended
+      if (elapsed >= totalDuration) {
+        endGame();
+        return;
+      }
+
+      // 2. Draw HUD (Groove Gauge, Score, Combo, Progress)
+      drawHUD(elapsed);
+
+      // 3. Draw Track
+      drawTrack();
+
+      // 4. Draw judgment zone / target
+      drawTargetZone();
+
+      // 5. Draw scrolling notes
+      drawNotes(elapsed);
+
+      // 6. Draw Feedback splashes
+      drawFeedbacks();
+
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // DRAWING HELPER FUNCTIONS
+
+    function drawHUD(elapsed) {
+      // Background panel
+      ctx.fillStyle = '#10122b';
+      ctx.fillRect(0, 0, canvas.width, 100);
+      ctx.strokeStyle = '#2b2e5e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 100);
+      ctx.lineTo(canvas.width, 100);
+      ctx.stroke();
+
+      // Score
+      ctx.font = '20px "Press Start 2P"';
+      ctx.fillStyle = '#eef0ff';
+      ctx.textAlign = 'left';
+      ctx.fillText('SCORE', 30, 45);
+      ctx.fillText(String(score).padStart(6, '0'), 30, 80);
+
+      // Groove Gauge
+      ctx.font = '14px "Press Start 2P"';
+      ctx.fillStyle = '#8e93c4';
+      ctx.fillText('GROOVE GAUGE', 300, 40);
+
+      // Groove Gauge Outer Border
+      ctx.strokeStyle = '#2b2e5e';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(300, 50, 470, 20);
+
+      // Groove Gauge Inner fill
+      const fillWidth = (groove / 100) * 466;
+      ctx.fillStyle = groove >= 70 ? '#3dffa0' : '#ffc233'; // Green if clear, Amber otherwise
+      ctx.fillRect(302, 52, fillWidth, 16);
+
+      // 70% clear line marker
+      ctx.strokeStyle = '#ff3b5c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(300 + 470 * 0.7, 48);
+      ctx.lineTo(300 + 470 * 0.7, 72);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff3b5c';
+      ctx.font = '10px "Press Start 2P"';
+      ctx.fillText('CLEAR', 300 + 470 * 0.7 - 20, 44);
+
+      // Combo Display (rendered during gameplay)
+      if (combo >= 3) {
+        ctx.fillStyle = '#ff2bd6';
+        ctx.font = '32px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = '#ff2bd6';
+        ctx.shadowBlur = 10;
+        ctx.fillText(combo, TARGET_X, 480);
+        ctx.font = '14px "Press Start 2P"';
+        ctx.fillStyle = '#eef0ff';
+        ctx.fillText('COMBO', TARGET_X, 510);
+        // Reset shadow
+        ctx.shadowBlur = 0;
+      }
+
+      // Song Progress Bar at the very bottom
+      const progressRatio = Math.min(1.0, elapsed / totalDuration);
+      ctx.fillStyle = '#2b2e5e';
+      ctx.fillRect(0, 595, canvas.width, 5);
+      ctx.fillStyle = '#22e0ff';
+      ctx.fillRect(0, 595, canvas.width * progressRatio, 5);
+    }
+
+    function drawTrack() {
+      // Main track band
+      ctx.fillStyle = '#07081a';
+      ctx.fillRect(0, 240, canvas.width, 120);
+
+      // Track borders
+      ctx.strokeStyle = '#2b2e5e';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 240);
+      ctx.lineTo(canvas.width, 240);
+      ctx.moveTo(0, 360);
+      ctx.lineTo(canvas.width, 360);
+      ctx.stroke();
+
+      // Drum visualization / drum area on the left of target
+      ctx.fillStyle = '#10122b';
+      ctx.fillRect(0, 240, TARGET_X - 50, 120);
+      ctx.strokeStyle = '#2b2e5e';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, 240, TARGET_X - 50, 120);
+
+      // Draw active drum states based on keypress
+      // Left/Right center (Don)
+      const donPressed = keyStates.f || keyStates.j;
+      const kaPressed = keyStates.d || keyStates.k;
+
+      // Draw simple drum representing Taiko input
+      const drumX = 55;
+      const drumY = 300;
+      const drumR = 35;
+
+      // Rim (Ka)
+      ctx.fillStyle = kaPressed ? 'rgba(34, 224, 255, 0.4)' : '#2b2e5e';
+      ctx.strokeStyle = '#22e0ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(drumX, drumY, drumR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Center (Don)
+      ctx.fillStyle = donPressed ? 'rgba(255, 59, 92, 0.5)' : '#10122b';
+      ctx.strokeStyle = '#ff3b5c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(drumX, drumY, drumR - 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawTargetZone() {
+      // Glow effect if any hit key is active
+      const active = keyStates.d || keyStates.f || keyStates.j || keyStates.k;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(TARGET_X, 300, NOTE_RADIUS + 4, 0, Math.PI * 2);
+      
+      if (active) {
+        ctx.strokeStyle = '#ff2bd6';
+        ctx.shadowColor = '#ff2bd6';
+        ctx.shadowBlur = 12;
+      } else {
+        ctx.strokeStyle = '#eef0ff';
+        ctx.shadowBlur = 0;
+      }
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+
+      // Inner dashed/faint guideline
+      ctx.strokeStyle = 'rgba(142, 147, 196, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(TARGET_X, 300, NOTE_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function drawNotes(elapsed) {
+      notes.forEach(note => {
+        // Skip drawing if already hit
+        if (note.hit) return;
+
+        // Position along the track
+        const x = TARGET_X + (note.time - elapsed) * NOTE_SPEED;
+
+        // Draw only if on screen
+        if (x > TARGET_X - 50 && x < canvas.width + 50) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, 300, NOTE_RADIUS, 0, Math.PI * 2);
+
+          if (note.type === 'don') {
+            // Neon Red for Don
+            ctx.fillStyle = '#ff3b5c';
+            ctx.strokeStyle = '#eef0ff';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#ff3b5c';
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.stroke();
+
+            // Note letter symbol
+            ctx.fillStyle = '#07081a';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('ド', x, 300);
+          } else {
+            // Neon Cyan for Ka
+            ctx.fillStyle = '#22e0ff';
+            ctx.strokeStyle = '#eef0ff';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = '#22e0ff';
+            ctx.shadowBlur = 8;
+            ctx.fill();
+            ctx.stroke();
+
+            // Note letter symbol
+            ctx.fillStyle = '#07081a';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('カ', x, 300);
+          }
+          ctx.restore();
+        }
+      });
+    }
+
+    function drawFeedbacks() {
+      // Loop backwards to safely remove elements
+      for (let i = feedbacks.length - 1; i >= 0; i--) {
+        const f = feedbacks[i];
+        
+        ctx.save();
+        ctx.font = 'bold 20px "Press Start 2P"';
+        ctx.textAlign = 'center';
+        
+        let color = '#eef0ff';
+        let glow = '#eef0ff';
+        if (f.rating === 'perfect') { color = '#ff2bd6'; glow = '#ff2bd6'; }
+        else if (f.rating === 'good') { color = '#22e0ff'; glow = '#22e0ff'; }
+        else if (f.rating === 'bad') { color = '#ffc233'; glow = '#ffc233'; }
+        else if (f.rating === 'miss') { color = '#ff3b5c'; glow = '#ff3b5c'; }
+
+        ctx.fillStyle = color;
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 10;
+        ctx.globalAlpha = f.opacity;
+        
+        // Render feedback centered on the target zone X, moving up
+        ctx.fillText(f.text, TARGET_X, f.y);
+        ctx.restore();
+
+        // Update animation parameters
+        f.y -= 1.2;
+        f.opacity -= 0.035;
+
+        // Remove if transparent
+        if (f.opacity <= 0) {
+          feedbacks.splice(i, 1);
+        }
+      }
+    }
+  </script>
+</body>
+</html>

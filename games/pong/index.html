@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PONG - AGENT ARCADE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07081a;
+    --panel: #10122b;
+    --line: #2b2e5e;
+    --mag: #ff2bd6;
+    --cyan: #22e0ff;
+    --amber: #ffc233;
+    --green: #3dffa0;
+    --red: #ff3b5c;
+    --text: #eef0ff;
+    --dim: #8e93c4;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: 'DotGothic16', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99;
+    background: repeating-linear-gradient(transparent 0 2px, rgba(0,0,0,0.15) 2px 4px);
+  }
+
+  #game-container {
+    position: relative;
+    width: 800px;
+    height: 600px;
+    background: #04040f;
+    border: 4px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 0 20px rgba(34, 224, 255, 0.2);
+    overflow: hidden;
+  }
+
+  #game-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: rgba(7, 8, 26, 0.9);
+    z-index: 10;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  h1 {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 42px;
+    color: #fff;
+    margin-bottom: 20px;
+    text-shadow: 0 0 10px var(--mag), 0 0 25px var(--mag);
+    animation: pulse 2s infinite alternate;
+  }
+
+  @keyframes pulse {
+    0% {
+      text-shadow: 0 0 8px var(--mag), 0 0 20px var(--mag);
+    }
+    100% {
+      text-shadow: 0 0 15px var(--mag), 0 0 35px var(--mag);
+    }
+  }
+
+  .instruction {
+    font-size: 18px;
+    color: var(--cyan);
+    margin-top: 20px;
+    letter-spacing: 0.1em;
+    text-shadow: 0 0 5px var(--cyan);
+  }
+
+  .sub-instruction {
+    font-size: 14px;
+    color: var(--dim);
+    margin-top: 10px;
+  }
+
+  .blink {
+    animation: blink 1.2s steps(2, start) infinite;
+  }
+
+  @keyframes blink {
+    to {
+      visibility: hidden;
+    }
+  }
+
+  #title-art {
+    width: 360px;
+    height: 240px;
+    object-fit: contain;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    background: #000;
+    margin-bottom: 20px;
+    box-shadow: 0 0 15px rgba(255, 43, 214, 0.3);
+  }
+
+  #hud {
+    position: absolute;
+    top: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 32px;
+    color: var(--text);
+    text-shadow: 0 0 5px var(--cyan);
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  #score-player {
+    color: var(--cyan);
+  }
+
+  #score-cpu {
+    color: var(--mag);
+  }
+
+  /* CRT scanline and flicker effect */
+  .crt::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0; left: 0; bottom: 0; right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+    aspect-ratio: 4/3;
+    background-size: 100% 4px, 6px 100%;
+    pointer-events: none;
+    z-index: 20;
+  }
+</style>
+</head>
+<body class="crt">
+
+<div id="game-container">
+  <!-- HUD for score display -->
+  <div id="hud">
+    <div id="score-player" class="score" data-testid="score">0</div>
+    <div id="score-cpu">0</div>
+  </div>
+
+  <!-- Canvas for actual game elements -->
+  <canvas id="game-canvas" width="800" height="600"></canvas>
+
+  <!-- Title Screen -->
+  <div id="screen-title" class="screen">
+    <!-- Image placeholder for title art. Fallback handled via Javascript onerror -->
+    <img id="title-art" src="title.png" alt="PONG TITLE ART" />
+    <h1 id="fallback-title" class="hidden">PONG</h1>
+    <div class="instruction blink">PRESS ANY KEY TO START</div>
+    <div class="sub-instruction">操作方法: W/Sキー または ↑/↓キー でパドルを移動</div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="screen-gameover" class="screen hidden game-over" data-testid="game-over">
+    <h1 id="gameover-title" style="color: var(--red); text-shadow: 0 0 10px var(--red);">GAME OVER</h1>
+    <div id="winner-text" class="instruction" style="color: var(--amber); text-shadow: 0 0 5px var(--amber);">PLAYER WINS!</div>
+    <div class="instruction blink retry" data-testid="retry-instruction" style="margin-top: 30px;">PRESS 'R' TO RETRY</div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const screenTitle = document.getElementById('screen-title');
+  const screenGameOver = document.getElementById('screen-gameover');
+  const fallbackTitle = document.getElementById('fallback-title');
+  const titleArt = document.getElementById('title-art');
+  const hud = document.getElementById('hud');
+  const scorePlayerEl = document.getElementById('score-player');
+  const scoreCpuEl = document.getElementById('score-cpu');
+  const winnerText = document.getElementById('winner-text');
+
+  // Handle title image fallback if image doesn't exist
+  titleArt.onerror = () => {
+    titleArt.classList.add('hidden');
+    fallbackTitle.classList.remove('hidden');
+  };
+
+  // Web Audio API Synth System
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+  }
+
+  function playSound(type) {
+    try {
+      initAudio();
+      if (!audioCtx) return;
+      
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      const now = audioCtx.currentTime;
+      
+      if (type === 'hit') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(450, now);
+        osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+        
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (type === 'wall') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'score') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now); // D5
+        osc.frequency.setValueAtTime(880, now + 0.08); // A5
+        
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+        
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } else if (type === 'gameover') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(100, now + 0.5);
+        
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+        
+        osc.start(now);
+        osc.stop(now + 0.5);
+      }
+    } catch (e) {
+      console.warn("Audio Context init or playback failed:", e);
+    }
+  }
+
+  // Game States
+  const STATE_TITLE = 0;
+  const STATE_GAME = 1;
+  const STATE_GAMEOVER = 2;
+  let gameState = STATE_TITLE;
+
+  // Paddle Setup
+  const paddleWidth = 15;
+  const paddleHeight = 90;
+  
+  let playerY = (canvas.height - paddleHeight) / 2;
+  let cpuY = (canvas.height - paddleHeight) / 2;
+  const paddleSpeed = 8;
+  const cpuSpeed = 5.2; // Slightly slower to make it beatable
+
+  // Ball Setup
+  const ballSize = 14;
+  let ballX = canvas.width / 2;
+  let ballY = canvas.height / 2;
+  let ballVx = 0;
+  let ballVy = 0;
+  const initialBallSpeed = 5;
+  let ballSpeed = initialBallSpeed;
+
+  // Score Setup
+  let playerScore = 0;
+  let cpuScore = 0;
+  const maxScore = 10;
+
+  // Expose score to window for tests
+  Object.defineProperty(window, 'score', {
+    get() { return playerScore; },
+    set(val) {
+      playerScore = val;
+      scorePlayerEl.textContent = val;
+    }
+  });
+
+  // Keyboard controls
+  const keys = {};
+
+  window.addEventListener('keydown', (e) => {
+    keys[e.key] = true;
+    keys[e.code] = true;
+
+    if (gameState === STATE_TITLE) {
+      startGame();
+    } else if (gameState === STATE_GAMEOVER && (e.key === 'r' || e.key === 'R' || e.key === 'KeyR')) {
+      resetGame();
+      startGame();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.key] = false;
+    keys[e.code] = false;
+  });
+
+  function serveBall(toPlayer) {
+    ballX = canvas.width / 2;
+    ballY = canvas.height / 2;
+    ballSpeed = initialBallSpeed;
+
+    // Serve angle between -30 and +30 degrees
+    let angle = (Math.random() * 60 - 30) * Math.PI / 180;
+    ballVx = (toPlayer ? -1 : 1) * ballSpeed * Math.cos(angle);
+    ballVy = ballSpeed * Math.sin(angle);
+  }
+
+  function startGame() {
+    gameState = STATE_GAME;
+    screenTitle.classList.add('hidden');
+    screenGameOver.classList.add('hidden');
+    hud.classList.remove('hidden');
+    serveBall(Math.random() < 0.5);
+  }
+
+  function resetGame() {
+    playerY = (canvas.height - paddleHeight) / 2;
+    cpuY = (canvas.height - paddleHeight) / 2;
+    playerScore = 0;
+    cpuScore = 0;
+    scorePlayerEl.textContent = '0';
+    scoreCpuEl.textContent = '0';
+  }
+
+  function endGame(playerWon) {
+    gameState = STATE_GAMEOVER;
+    screenGameOver.classList.remove('hidden');
+    playSound('gameover');
+    if (playerWon) {
+      winnerText.textContent = 'PLAYER WINS!';
+      winnerText.style.color = 'var(--amber)';
+      winnerText.style.textShadow = '0 0 10px var(--amber)';
+    } else {
+      winnerText.textContent = 'CPU WINS!';
+      winnerText.style.color = 'var(--red)';
+      winnerText.style.textShadow = '0 0 10px var(--red)';
+    }
+  }
+
+  // Expose gameOver to window for tests
+  window.gameOver = () => {
+    endGame(true);
+  };
+
+  // Game loop
+  function update() {
+    if (gameState === STATE_GAME) {
+      // Player paddle movement
+      if (keys['w'] || keys['W'] || keys['KeyW'] || keys['ArrowUp']) {
+        playerY -= paddleSpeed;
+      }
+      if (keys['s'] || keys['S'] || keys['KeyS'] || keys['ArrowDown']) {
+        playerY += paddleSpeed;
+      }
+
+      // Constrain player paddle within boundaries
+      if (playerY < 10) playerY = 10;
+      if (playerY > canvas.height - paddleHeight - 10) playerY = canvas.height - paddleHeight - 10;
+
+      // CPU AI paddle movement
+      let cpuCenterY = cpuY + paddleHeight / 2;
+      // Track ball when it's moving towards CPU or is in right half
+      if (ballVx > 0 || ballX > canvas.width / 2) {
+        if (cpuCenterY < ballY - 15) {
+          cpuY += cpuSpeed;
+        } else if (cpuCenterY > ballY + 15) {
+          cpuY -= cpuSpeed;
+        }
+      }
+
+      // Constrain CPU paddle
+      if (cpuY < 10) cpuY = 10;
+      if (cpuY > canvas.height - paddleHeight - 10) cpuY = canvas.height - paddleHeight - 10;
+
+      // Ball Physics - update position
+      ballX += ballVx;
+      ballY += ballVy;
+
+      // Top/bottom wall bounce
+      if (ballY - ballSize / 2 < 10) {
+        ballY = 10 + ballSize / 2;
+        ballVy = -ballVy;
+        playSound('wall');
+      } else if (ballY + ballSize / 2 > canvas.height - 10) {
+        ballY = canvas.height - 10 - ballSize / 2;
+        ballVy = -ballVy;
+        playSound('wall');
+      }
+
+      // Player paddle collision
+      if (ballVx < 0) {
+        if (ballX - ballSize / 2 <= 20 + paddleWidth && ballX + ballSize / 2 >= 20) {
+          if (ballY + ballSize / 2 >= playerY && ballY - ballSize / 2 <= playerY + paddleHeight) {
+            ballX = 20 + paddleWidth + ballSize / 2;
+            let relativeIntersectY = (playerY + (paddleHeight / 2)) - ballY;
+            let normalizedIntersectY = relativeIntersectY / (paddleHeight / 2);
+            let bounceAngle = normalizedIntersectY * (Math.PI / 3); // max 60 deg
+
+            ballSpeed = Math.min(ballSpeed * 1.05, 12);
+            ballVx = ballSpeed * Math.cos(bounceAngle);
+            ballVy = -ballSpeed * Math.sin(bounceAngle);
+            playSound('hit');
+          }
+        }
+      }
+
+      // CPU paddle collision
+      if (ballVx > 0) {
+        if (ballX + ballSize / 2 >= canvas.width - 20 - paddleWidth && ballX - ballSize / 2 <= canvas.width - 20) {
+          if (ballY + ballSize / 2 >= cpuY && ballY - ballSize / 2 <= cpuY + paddleHeight) {
+            ballX = canvas.width - 20 - paddleWidth - ballSize / 2;
+            let relativeIntersectY = (cpuY + (paddleHeight / 2)) - ballY;
+            let normalizedIntersectY = relativeIntersectY / (paddleHeight / 2);
+            let bounceAngle = normalizedIntersectY * (Math.PI / 3); // max 60 deg
+
+            ballSpeed = Math.min(ballSpeed * 1.05, 12);
+            ballVx = -ballSpeed * Math.cos(bounceAngle);
+            ballVy = -ballSpeed * Math.sin(bounceAngle);
+            playSound('hit');
+          }
+        }
+      }
+
+      // Scoring zones
+      if (ballX - ballSize / 2 < 0) {
+        cpuScore++;
+        scoreCpuEl.textContent = cpuScore;
+        playSound('score');
+        if (cpuScore >= maxScore) {
+          endGame(false);
+        } else {
+          serveBall(true);
+        }
+      } else if (ballX + ballSize / 2 > canvas.width) {
+        playerScore++;
+        scorePlayerEl.textContent = playerScore;
+        playSound('score');
+        if (playerScore >= maxScore) {
+          endGame(true);
+        } else {
+          serveBall(false);
+        }
+      }
+    }
+  }
+
+  function draw() {
+    // Clear canvas
+    ctx.fillStyle = '#04040f';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw center dotted line
+    ctx.strokeStyle = 'rgba(43, 46, 94, 0.4)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([15, 15]);
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(canvas.width / 2, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Draw top and bottom borders
+    ctx.fillStyle = '#2b2e5e';
+    ctx.fillRect(0, 0, canvas.width, 10);
+    ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+
+    // Draw Player Paddle (Left) with cyan neon glow
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#22e0ff';
+    ctx.fillStyle = '#22e0ff';
+    ctx.fillRect(20, playerY, paddleWidth, paddleHeight);
+
+    // Draw CPU Paddle (Right) with magenta neon glow
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#ff2bd6';
+    ctx.fillStyle = '#ff2bd6';
+    ctx.fillRect(canvas.width - 20 - paddleWidth, cpuY, paddleWidth, paddleHeight);
+
+    // Draw Ball (Green neon glow)
+    if (gameState === STATE_GAME) {
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#3dffa0';
+      ctx.fillStyle = '#3dffa0';
+      ctx.beginPath();
+      ctx.arc(ballX, ballY, ballSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Reset shadow
+    ctx.shadowBlur = 0;
+  }
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Start the loop
+  loop();
+</script>
+</body>
+</html>

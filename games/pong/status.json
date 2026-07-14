@@ -1,0 +1,6 @@
+{
+  "status": "done",
+  "progress": 100,
+  "agent": "worker-pong-gen2",
+  "message": "E2Eテスト用のセレクタ不整合を修正し、テストスイートの全合格を確認しました。"
+}

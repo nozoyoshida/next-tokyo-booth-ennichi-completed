@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ブロック崩し NEON</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #07081a;
+      --panel-bg: #10122b;
+      --border-color: #2b2e5e;
+      --neon-magenta: #ff2bd6;
+      --neon-cyan: #22e0ff;
+      --amber: #ffc233;
+      --green: #3dffa0;
+      --red: #ff3b5c;
+      --text-color: #eef0ff;
+      --text-sub: #8e93c4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'DotGothic16', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    h1, h2, h3 {
+      font-family: 'Press Start 2P', monospace;
+      text-transform: uppercase;
+      text-shadow: 0 0 10px var(--neon-cyan);
+    }
+
+    .game-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: var(--panel-bg);
+      border: 4px solid var(--border-color);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 0 20px rgba(34, 224, 255, 0.2);
+      max-width: 640px;
+      width: 100%;
+    }
+
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    .title-section {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .title-img {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+      border: 1px solid var(--neon-magenta);
+      box-shadow: 0 0 8px var(--neon-magenta);
+    }
+
+    .title-text {
+      font-size: 18px;
+      color: var(--neon-magenta);
+      text-shadow: 0 0 8px var(--neon-magenta);
+    }
+
+    .stats-section {
+      display: flex;
+      gap: 20px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+    }
+
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .stat-label {
+      font-size: 8px;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      color: var(--neon-cyan);
+    }
+
+    .canvas-container {
+      position: relative;
+      width: 600px;
+      height: 500px;
+      border: 3px solid var(--neon-cyan);
+      box-shadow: 0 0 15px rgba(34, 224, 255, 0.4);
+      background-color: #000;
+    }
+
+    canvas {
+      display: block;
+      background-color: transparent;
+    }
+
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(7, 8, 26, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .overlay-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+
+    .overlay-title.win {
+      color: var(--green);
+      text-shadow: 0 0 10px rgba(61, 255, 160, 0.6);
+    }
+
+    .overlay-title.lose {
+      color: var(--red);
+      text-shadow: 0 0 10px rgba(255, 59, 92, 0.6);
+    }
+
+    .overlay-text {
+      font-size: 16px;
+      color: var(--text-color);
+    }
+
+    .controls-info {
+      margin-top: 15px;
+      font-size: 14px;
+      color: var(--text-sub);
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    .controls-info span {
+      color: var(--amber);
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-container">
+    <div class="header">
+      <div class="title-section">
+        <!-- Title art placeholder -->
+        <img id="title-art" class="title-img" src="title.png" alt="NEON" onerror="handleImageError()">
+        <h1 class="title-text">BREAKOUT NEON</h1>
+      </div>
+      <div class="stats-section">
+        <div class="stat-box">
+          <div class="stat-label">SCORE</div>
+          <div id="score" class="score-val stat-value">000000</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">LIVES</div>
+          <div id="lives-val" class="stat-value">❤❤❤</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="600" height="500"></canvas>
+      
+      <!-- Game Over Overlay -->
+      <div id="game-over" class="overlay hidden" data-testid="game-over">
+        <h2 class="overlay-title lose">GAME OVER</h2>
+        <p id="retry-instruction" class="overlay-text retry" data-testid="retry-instruction">Rキーを押してリトライ</p>
+      </div>
+
+      <!-- Game Clear Overlay -->
+      <div id="game-clear" class="overlay hidden">
+        <h2 class="overlay-title win">GAME CLEAR!</h2>
+        <p class="overlay-text">Rキーを押してもう一度プレイ</p>
+      </div>
+    </div>
+
+    <div class="controls-info">
+      操作: <span>← / A</span> 左移動 | <span>→ / D</span> 右移動 | <span>R</span> リトライ
+    </div>
+  </div>
+
+  <script>
+    // Canvas Fallback Title Art
+    function handleImageError() {
+      const img = document.getElementById('title-art');
+      // Create a small placeholder canvas and export as data URL
+      const canvas = document.createElement('canvas');
+      canvas.width = 48;
+      canvas.height = 48;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#07081a';
+      ctx.fillRect(0, 0, 48, 48);
+      // Draw neon border
+      ctx.strokeStyle = '#ff2bd6';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, 46, 46);
+      // Draw letter B
+      ctx.fillStyle = '#22e0ff';
+      ctx.font = '24px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('B', 24, 24);
+      img.src = canvas.toDataURL();
+    }
+
+    // Game Setup
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Stats elements
+    const scoreValEl = document.getElementById('score');
+    const livesValEl = document.getElementById('lives-val');
+
+    // Overlay elements
+    const gameOverEl = document.getElementById('game-over');
+    const gameClearEl = document.getElementById('game-clear');
+
+    function showGameOver() {
+      gameOverEl.classList.remove('hidden');
+    }
+
+    function showGameClear() {
+      gameClearEl.classList.remove('hidden');
+    }
+
+    function hideOverlays() {
+      gameOverEl.classList.add('hidden');
+      gameClearEl.classList.add('hidden');
+    }
+
+    // Audio context initialization
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+    }
+
+    // Audio effects
+    function playSound(type) {
+      if (!audioCtx) return;
+      // Resume if suspended (browser security)
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+
+      if (type === 'wall') {
+        osc.frequency.setValueAtTime(330, now); // E4
+        gain.gain.setValueAtTime(0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      } else if (type === 'paddle') {
+        osc.frequency.setValueAtTime(440, now); // A4
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'brick') {
+        osc.frequency.setValueAtTime(659.25, now); // E5
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      } else if (type === 'lose') {
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.3);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'win') {
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6 jingle
+        const duration = 0.12;
+        notes.forEach((freq, idx) => {
+          const noteOsc = audioCtx.createOscillator();
+          const noteGain = audioCtx.createGain();
+          noteOsc.connect(noteGain);
+          noteGain.connect(audioCtx.destination);
+          noteOsc.frequency.setValueAtTime(freq, now + idx * duration);
+          noteGain.gain.setValueAtTime(0.05, now + idx * duration);
+          noteGain.gain.exponentialRampToValueAtTime(0.001, now + (idx + 1) * duration);
+          noteOsc.start(now + idx * duration);
+          noteOsc.stop(now + (idx + 1) * duration);
+        });
+      }
+    }
+
+    // Game State variables
+    let score = 0;
+    let lives = 3;
+    let isGameOver = false;
+    let isGameWon = false;
+
+    // Paddle setup
+    const paddleHeight = 15;
+    const paddleWidth = 100;
+    let paddleX = (canvas.width - paddleWidth) / 2;
+    const paddleSpeed = 8;
+
+    // Ball setup
+    const ballRadius = 8;
+    let ballX = canvas.width / 2;
+    let ballY = canvas.height - 50;
+    let ballSpeed = 5;
+    let ballDx = 3;
+    let ballDy = -4;
+
+    // Bricks setup
+    const brickRowCount = 5;
+    const brickColumnCount = 8;
+    const brickWidth = 60;
+    const brickHeight = 20;
+    const brickPadding = 10;
+    const brickOffsetTop = 60;
+    const brickOffsetLeft = 25; // Centered on a 600 width canvas (8 * 60 + 7 * 10 = 550)
+
+    const brickColors = [
+      '#ff3b5c', // Red (Row 0)
+      '#ff2bd6', // Neon Magenta (Row 1)
+      '#ffc233', // Amber (Row 2)
+      '#3dffa0', // Green (Row 3)
+      '#22e0ff'  // Neon Cyan (Row 4)
+    ];
+
+    const bricks = [];
+    function initBricks() {
+      for (let c = 0; c < brickColumnCount; c++) {
+        bricks[c] = [];
+        for (let r = 0; r < brickRowCount; r++) {
+          bricks[c][r] = { x: 0, y: 0, status: 1, color: brickColors[r] };
+        }
+      }
+    }
+    initBricks();
+
+    // Key input tracking
+    const keys = {
+      ArrowLeft: false,
+      ArrowRight: false,
+      a: false,
+      d: false,
+      A: false,
+      D: false,
+      r: false,
+      R: false
+    };
+
+    document.addEventListener('keydown', (e) => {
+      initAudio(); // Initialize audio on first keystroke
+      if (e.key in keys) {
+        keys[e.key] = true;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        if (isGameOver || isGameWon) {
+          resetGame();
+        }
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.key in keys) {
+        keys[e.key] = false;
+      }
+    });
+
+    // Reset ball position and speed
+    function resetBall() {
+      ballX = canvas.width / 2;
+      ballY = canvas.height - 50;
+      ballDx = (Math.random() > 0.5 ? 1 : -1) * (2 + Math.random() * 2);
+      ballDy = -4;
+    }
+
+    // Reset whole game
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      isGameOver = false;
+      isGameWon = false;
+      paddleX = (canvas.width - paddleWidth) / 2;
+      resetBall();
+      initBricks();
+      updateStatsUI();
+      hideOverlays();
+    }
+
+    // Update stats UI elements
+    function updateStatsUI() {
+      scoreValEl.textContent = String(score).padStart(6, '0');
+      livesValEl.textContent = '❤'.repeat(Math.max(0, lives));
+    }
+
+    // Collisions with bricks
+    function collisionDetection() {
+      for (let c = 0; c < brickColumnCount; c++) {
+        for (let r = 0; r < brickRowCount; r++) {
+          const b = bricks[c][r];
+          if (b.status === 1) {
+            // Find closest point on brick to ball
+            const closestX = Math.max(b.x, Math.min(ballX, b.x + brickWidth));
+            const closestY = Math.max(b.y, Math.min(ballY, b.y + brickHeight));
+
+            // Calculate distance
+            const distX = ballX - closestX;
+            const distY = ballY - closestY;
+            const distance = Math.sqrt(distX * distX + distY * distY);
+
+            if (distance < ballRadius) {
+              // Collision detected! Break brick.
+              b.status = 0;
+              score += 10 + (4 - r) * 10; // Red bricks: 50 pts, Cyan bricks: 10 pts
+              updateStatsUI();
+              playSound('brick');
+
+              // Determine bounce reflection
+              const overlapX = ballRadius - Math.abs(distX);
+              const overlapY = ballRadius - Math.abs(distY);
+
+              if (closestX === b.x || closestX === b.x + brickWidth) {
+                // Ball hit the side
+                if (closestY === b.y || closestY === b.y + brickHeight) {
+                  // Hit corner, bounce both
+                  ballDx = -ballDx;
+                  ballDy = -ballDy;
+                } else {
+                  ballDx = -ballDx;
+                }
+              } else {
+                // Ball hit top or bottom
+                ballDy = -ballDy;
+              }
+
+              checkWin();
+              return; // Only process one brick collision per frame
+            }
+          }
+        }
+      }
+    }
+
+    // Check win condition
+    function checkWin() {
+      for (let c = 0; c < brickColumnCount; c++) {
+        for (let r = 0; r < brickRowCount; r++) {
+          if (bricks[c][r].status === 1) {
+            return;
+          }
+        }
+      }
+      isGameWon = true;
+      showGameClear();
+      playSound('win');
+    }
+
+    // Expose gameOver function globally for Playwright mock/testing compatibility
+    window.gameOver = function() {
+      if (isGameOver) return;
+      isGameOver = true;
+      showGameOver();
+      playSound('lose');
+    };
+
+    // Update Game State
+    function update() {
+      if (isGameOver || isGameWon) {
+        return;
+      }
+
+      // Move paddle
+      if (keys.ArrowLeft || keys.a || keys.A) {
+        paddleX = Math.max(0, paddleX - paddleSpeed);
+      }
+      if (keys.ArrowRight || keys.d || keys.D) {
+        paddleX = Math.min(canvas.width - paddleWidth, paddleX + paddleSpeed);
+      }
+
+      // Move Ball
+      ballX += ballDx;
+      ballY += ballDy;
+
+      // Wall collisions (left/right)
+      if (ballX - ballRadius < 0) {
+        ballX = ballRadius;
+        ballDx = -ballDx;
+        playSound('wall');
+      } else if (ballX + ballRadius > canvas.width) {
+        ballX = canvas.width - ballRadius;
+        ballDx = -ballDx;
+        playSound('wall');
+      }
+
+      // Wall collision (top)
+      if (ballY - ballRadius < 0) {
+        ballY = ballRadius;
+        ballDy = -ballDy;
+        playSound('wall');
+      }
+
+      // Paddle collision
+      const paddleY = canvas.height - paddleHeight - 10;
+      if (
+        ballY + ballRadius >= paddleY &&
+        ballY - ballRadius <= paddleY + paddleHeight &&
+        ballX + ballRadius >= paddleX &&
+        ballX - ballRadius <= paddleX + paddleWidth
+      ) {
+        if (ballDy > 0) { // Only bounce if falling
+          const relativeHit = (ballX - (paddleX + paddleWidth / 2)) / (paddleWidth / 2); // -1 to 1
+          const maxBounceAngle = Math.PI / 3; // 60 degrees max
+          const bounceAngle = relativeHit * maxBounceAngle;
+
+          ballDx = ballSpeed * Math.sin(bounceAngle);
+          ballDy = -ballSpeed * Math.cos(bounceAngle);
+          ballY = paddleY - ballRadius; // Avoid getting stuck inside paddle
+
+          playSound('paddle');
+        }
+      }
+
+      // Floor collision (lose life)
+      if (ballY - ballRadius > canvas.height) {
+        lives--;
+        updateStatsUI();
+        if (lives <= 0) {
+          window.gameOver();
+        } else {
+          playSound('lose');
+          resetBall();
+        }
+      }
+
+      // Brick collisions
+      collisionDetection();
+    }
+
+    // Render Game Objects
+    function draw() {
+      // Clear Canvas
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw Bricks
+      for (let c = 0; c < brickColumnCount; c++) {
+        for (let r = 0; r < brickRowCount; r++) {
+          if (bricks[c][r].status === 1) {
+            const brickX = c * (brickWidth + brickPadding) + brickOffsetLeft;
+            const brickY = r * (brickHeight + brickPadding) + brickOffsetTop;
+            bricks[c][r].x = brickX;
+            bricks[c][r].y = brickY;
+
+            ctx.fillStyle = bricks[c][r].color;
+            ctx.shadowBlur = 6;
+            ctx.shadowColor = bricks[c][r].color;
+            ctx.fillRect(brickX, brickY, brickWidth, brickHeight);
+
+            // Brick outline
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(brickX, brickY, brickWidth, brickHeight);
+          }
+        }
+      }
+
+      // Draw Paddle
+      ctx.fillStyle = '#22e0ff'; // Neon Cyan
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#22e0ff';
+      ctx.fillRect(paddleX, canvas.height - paddleHeight - 10, paddleWidth, paddleHeight);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(paddleX, canvas.height - paddleHeight - 10, paddleWidth, paddleHeight);
+
+      // Draw Ball
+      ctx.beginPath();
+      ctx.arc(ballX, ballY, ballRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff2bd6'; // Neon Magenta
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#ff2bd6';
+      ctx.fill();
+      ctx.closePath();
+
+      // Overlays
+      ctx.shadowBlur = 0; // Reset shadow effects
+    }
+
+    // Game Loop
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // Initial setup
+    updateStatsUI();
+    loop();
+  </script>
+</body>
+</html>

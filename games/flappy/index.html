@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>NEON FLAPPY - AGENT ARCADE</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #07081a;
+      --panel-bg: #10122b;
+      --border-color: #2b2e5e;
+      --neon-magenta: #ff2bd6;
+      --neon-cyan: #22e0ff;
+      --amber: #ffc233;
+      --green: #3dffa0;
+      --red: #ff3b5c;
+      --text-color: #eef0ff;
+      --text-sub: #8e93c4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'DotGothic16', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    h1 {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 24px;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 10px var(--neon-cyan);
+      margin-bottom: 20px;
+    }
+
+    #game-container {
+      position: relative;
+      width: 400px;
+      height: 600px;
+      background-color: var(--panel-bg);
+      border: 4px solid var(--border-color);
+      box-shadow: 0 0 20px rgba(43, 46, 94, 0.5);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* UI Overlay */
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(7, 8, 26, 0.85);
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay-title {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 28px;
+      color: var(--neon-magenta);
+      text-shadow: 0 0 15px var(--neon-magenta);
+      margin-bottom: 30px;
+      line-height: 1.5;
+    }
+
+    .title-img {
+      width: 180px;
+      height: 180px;
+      border: 2px solid var(--neon-cyan);
+      box-shadow: 0 0 10px var(--neon-cyan);
+      margin-bottom: 30px;
+      object-fit: cover;
+    }
+
+    .btn-start {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 14px;
+      color: var(--text-color);
+      background: none;
+      border: 2px solid var(--neon-cyan);
+      padding: 12px 24px;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(34, 224, 255, 0.3);
+      animation: blink 1.5s steps(2, start) infinite;
+    }
+
+    .btn-start:hover {
+      background-color: var(--neon-cyan);
+      color: var(--bg-color);
+      box-shadow: 0 0 20px var(--neon-cyan);
+    }
+
+    .instructions {
+      margin-top: 30px;
+      font-size: 14px;
+      color: var(--text-sub);
+      line-height: 1.6;
+    }
+
+    .instructions span {
+      color: var(--amber);
+    }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+
+    #hud {
+      position: absolute;
+      top: 15px;
+      left: 15px;
+      right: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Press Start 2P', cursive;
+      font-size: 16px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .score-container {
+      color: var(--green);
+      text-shadow: 0 0 5px var(--green);
+    }
+
+    /* Game Over Overlay */
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>NEON FLAPPY</h1>
+
+  <div id="game-container">
+    <!-- HUD -->
+    <div id="hud">
+      <div class="score-container">SCORE: <span id="score-val" data-testid="score">0</span></div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+      <div class="overlay-title">NEON<br>FLAPPY</div>
+      <img src="title.png" alt="Title Art" class="title-img" onerror="this.style.display='none'">
+      <button class="btn-start" id="btn-play">PRESS SPACE TO PLAY</button>
+      <div class="instructions">
+        操作方法:<br>
+        <span>[SPACE]</span> キーで上昇（ジャンプ）<br>
+        障害物をよけて進め！
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="overlay hidden" data-testid="game-over">
+      <div class="overlay-title" style="color: var(--red); text-shadow: 0 0 15px var(--red);">GAME OVER</div>
+      <div style="font-family: 'Press Start 2P', cursive; font-size: 18px; margin-bottom: 20px;">
+        FINAL SCORE: <span id="final-score" style="color: var(--amber);">0</span>
+      </div>
+      <div class="instructions" style="color: var(--text-color);" data-testid="retry-instruction">
+        PRESS <span>[R]</span> TO RETRY
+      </div>
+    </div>
+
+    <canvas id="game-canvas" width="400" height="600"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI Elements
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const hud = document.getElementById('hud');
+    const scoreVal = document.getElementById('score-val');
+    const finalScore = document.getElementById('final-score');
+    const btnPlay = document.getElementById('btn-play');
+
+    // Audio Setup
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playJumpSound() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    }
+
+    function playScoreSound() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.08); // E5
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.25);
+    }
+
+    function playCrashSound() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.4);
+      gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+    // Game Constants
+    const GRAVITY = 0.4;
+    const JUMP_FORCE = -7.5;
+    const PIPE_SPEED = 2;
+    const PIPE_SPAWN_INTERVAL = 120; // frames
+    const PIPE_GAP = 140; // gap size between top and bottom pipe
+
+    // Background Stars
+    let stars = [];
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 30; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          size: Math.random() * 2 + 1,
+          speed: Math.random() * 0.5 + 0.2
+        });
+      }
+    }
+    function updateAndDrawStars() {
+      ctx.save();
+      ctx.fillStyle = '#8e93c4';
+      for (let star of stars) {
+        if (gameState === 'PLAYING') {
+          star.x -= star.speed;
+          if (star.x < 0) {
+            star.x = canvas.width;
+            star.y = Math.random() * canvas.height;
+          }
+        }
+        ctx.fillRect(star.x, star.y, star.size, star.size);
+      }
+      ctx.restore();
+    }
+    initStars();
+
+    // Game State
+    let gameState = 'START'; // START, PLAYING, GAMEOVER
+    let bird = {
+      x: 80,
+      y: 300,
+      radius: 12,
+      velocity: 0,
+      draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        
+        // Neon Glow Effect
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff2bd6';
+        ctx.fillStyle = '#ff2bd6';
+        ctx.fill();
+        
+        // Eye
+        ctx.beginPath();
+        ctx.arc(this.x + 5, this.y - 3, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#07081a';
+        ctx.fill();
+
+        ctx.restore();
+      },
+      update() {
+        this.velocity += GRAVITY;
+        this.y += this.velocity;
+
+        // Bottom collision
+        if (this.y + this.radius > canvas.height) {
+          this.y = canvas.height - this.radius;
+          gameOver();
+        }
+        // Top collision
+        if (this.y - this.radius < 0) {
+          this.y = this.radius;
+          gameOver();
+        }
+      },
+      flap() {
+        this.velocity = JUMP_FORCE;
+        playJumpSound();
+      }
+    };
+
+    let pipes = [];
+    let score = 0;
+    let frameCount = 0;
+
+    class Pipe {
+      constructor() {
+        this.x = canvas.width;
+        // Random center of the gap, ensuring it doesn't go too close to top or bottom
+        const minHeight = 50;
+        const maxHeight = canvas.height - PIPE_GAP - minHeight;
+        this.topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+        this.bottomHeight = canvas.height - this.topHeight - PIPE_GAP;
+        this.width = 50;
+        this.passed = false;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#22e0ff';
+        ctx.fillStyle = '#10122b';
+        ctx.strokeStyle = '#22e0ff';
+        ctx.lineWidth = 3;
+
+        // Top Pipe
+        ctx.fillRect(this.x, 0, this.width, this.topHeight);
+        ctx.strokeRect(this.x, 0, this.width, this.topHeight);
+
+        // Bottom Pipe
+        ctx.fillRect(this.x, canvas.height - this.bottomHeight, this.width, this.bottomHeight);
+        ctx.strokeRect(this.x, canvas.height - this.bottomHeight, this.width, this.bottomHeight);
+
+        ctx.restore();
+      }
+
+      update() {
+        this.x -= PIPE_SPEED;
+      }
+    }
+
+    // Input Handler
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault(); // Prevent page scrolling
+        initAudio();
+        if (gameState === 'START') {
+          startGame();
+        } else if (gameState === 'PLAYING') {
+          bird.flap();
+        }
+      }
+      if (e.code === 'KeyR') {
+        const isGameOverScreenVisible = !gameOverScreen.classList.contains('hidden') || gameOverScreen.style.display === 'block';
+        if (gameState === 'GAMEOVER' || isGameOverScreenVisible) {
+          initAudio();
+          resetGame();
+          startGame();
+        }
+      }
+    });
+
+    btnPlay.addEventListener('click', () => {
+      initAudio();
+      if (gameState === 'START') {
+        startGame();
+      }
+    });
+
+    function startGame() {
+      gameState = 'PLAYING';
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      hud.classList.remove('hidden');
+    }
+
+    function gameOver() {
+      if (gameState !== 'GAMEOVER') {
+        playCrashSound();
+      }
+      gameState = 'GAMEOVER';
+      gameOverScreen.classList.remove('hidden');
+      finalScore.textContent = score;
+    }
+
+    function resetGame() {
+      bird.y = 300;
+      bird.velocity = 0;
+      pipes = [];
+      score = 0;
+      scoreVal.textContent = score;
+      frameCount = 0;
+      initStars();
+      // Clear manual style overrides from tests
+      gameOverScreen.style.display = '';
+    }
+
+    // Collision Detection
+    function checkCollision(bird, pipe) {
+      // Bird bounding box approximation
+      const birdLeft = bird.x - bird.radius;
+      const birdRight = bird.x + bird.radius;
+      const birdTop = bird.y - bird.radius;
+      const birdBottom = bird.y + bird.radius;
+
+      const pipeLeft = pipe.x;
+      const pipeRight = pipe.x + pipe.width;
+      const pipeTopLimit = pipe.topHeight;
+      const pipeBottomLimit = canvas.height - pipe.bottomHeight;
+
+      // Check horizontal overlap
+      if (birdRight > pipeLeft && birdLeft < pipeRight) {
+        // Check vertical overlap with top pipe
+        if (birdTop < pipeTopLimit) {
+          return true;
+        }
+        // Check vertical overlap with bottom pipe
+        if (birdBottom > pipeBottomLimit) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Main Game Loop
+    function loop() {
+      // Clear Canvas
+      ctx.fillStyle = '#07081a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw background stars
+      updateAndDrawStars();
+
+      if (gameState === 'PLAYING') {
+        frameCount++;
+
+        // Update & Draw Bird
+        bird.update();
+        bird.draw();
+
+        // Spawn Pipes
+        if (frameCount % PIPE_SPAWN_INTERVAL === 0) {
+          pipes.push(new Pipe());
+        }
+
+        // Update & Draw Pipes
+        for (let i = pipes.length - 1; i >= 0; i--) {
+          pipes[i].update();
+          pipes[i].draw();
+
+          // Check Collisions
+          if (checkCollision(bird, pipes[i])) {
+            gameOver();
+          }
+
+          // Check Score
+          if (!pipes[i].passed && pipes[i].x + pipes[i].width < bird.x) {
+            pipes[i].passed = true;
+            score++;
+            scoreVal.textContent = score;
+            playScoreSound();
+          }
+
+          // Remove offscreen pipes
+          if (pipes[i].x + pipes[i].width < 0) {
+            pipes.splice(i, 1);
+          }
+        }
+      } else {
+        // Draw static/attract state (just the bird hovering slightly)
+        bird.y = 300 + Math.sin(Date.now() / 200) * 10;
+        bird.draw();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    // Initial Loop Call
+    loop();
+
+    // Expose APIs for E2E tests
+    window.gameOver = gameOver;
+    Object.defineProperty(window, 'score', {
+      get() { return score; },
+      set(val) {
+        score = val;
+        scoreVal.textContent = score;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>電脳迷宮3D - NEON MAZE CRAWLER</title>
+  <!-- Load fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+  
+  <style>
+    /* Neon design tokens */
+    :root {
+      --bg-color: #07081a;
+      --panel-bg: #10122b;
+      --border-color: #2b2e5e;
+      --magenta: #ff2bd6;
+      --cyan: #22e0ff;
+      --amber: #ffc233;
+      --green: #3dffa0;
+      --red: #ff3b5c;
+      --text-color: #eef0ff;
+      --aux-text: #8e93c4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'DotGothic16', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Cabinet / Container */
+    #arcade-container {
+      width: 900px;
+      height: 600px;
+      background-color: var(--panel-bg);
+      border: 4px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: 0 0 20px rgba(43, 46, 94, 0.6), inset 0 0 15px rgba(0, 0, 0, 0.8);
+      position: relative;
+      display: flex;
+      flex-direction: row;
+      padding: 15px;
+    }
+
+    /* Left Side: Game Screen Area */
+    #screen-area {
+      flex: 3;
+      height: 100%;
+      background-color: #000;
+      border: 3px solid var(--border-color);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* CRT scanline effect */
+    #screen-area::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      z-index: 10;
+      background-size: 100% 4px, 6px 100%;
+      pointer-events: none;
+    }
+
+    /* Screens: Title, Playing, Game Over, Game Clear */
+    .game-screen {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 2;
+    }
+
+    #title-screen {
+      background-color: var(--bg-color);
+    }
+
+    #title-img {
+      width: 80%;
+      max-height: 55%;
+      object-fit: contain;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      margin-bottom: 20px;
+    }
+
+    .press-start {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 14px;
+      color: var(--amber);
+      text-shadow: 0 0 8px var(--amber);
+      animation: blink 1s steps(2, start) infinite;
+      margin-top: 15px;
+    }
+
+    @keyframes blink {
+      to { visibility: hidden; }
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Overlay Screens */
+    .overlay-screen {
+      background-color: rgba(7, 8, 26, 0.9);
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay-title {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+
+    .overlay-title.clear {
+      color: var(--green);
+      text-shadow: 0 0 10px var(--green);
+    }
+
+    .overlay-title.over {
+      color: var(--red);
+      text-shadow: 0 0 10px var(--red);
+    }
+
+    .overlay-text {
+      font-size: 18px;
+      color: var(--text-color);
+      margin-bottom: 25px;
+    }
+
+    .retry-instruction {
+      font-size: 14px;
+      color: var(--aux-text);
+    }
+
+    /* Right Side: Sidebar Panel */
+    #sidebar {
+      flex: 1;
+      height: 100%;
+      padding-left: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .panel-section {
+      background-color: rgba(16, 18, 43, 0.5);
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .panel-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .game-logo {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 15px;
+      color: var(--magenta);
+      text-shadow: 0 0 8px var(--magenta);
+      text-align: center;
+      margin-bottom: 5px;
+      line-height: 1.4;
+    }
+
+    .game-subtitle {
+      font-size: 12px;
+      color: var(--cyan);
+      text-align: center;
+      margin-bottom: 10px;
+      letter-spacing: 2px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--aux-text);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 16px;
+      color: var(--cyan);
+      text-shadow: 0 0 6px rgba(34, 224, 255, 0.5);
+      margin-bottom: 12px;
+    }
+
+    .stat-value.highlight {
+      color: var(--amber);
+      text-shadow: 0 0 6px rgba(255, 194, 51, 0.5);
+    }
+
+    /* Minimap Container */
+    #minimap-container {
+      aspect-ratio: 1;
+      width: 100%;
+      background-color: #000;
+      border: 2px solid var(--border-color);
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Controls Guide */
+    .controls-guide {
+      font-size: 11px;
+      color: var(--aux-text);
+      line-height: 1.6;
+    }
+
+    .key-btn {
+      display: inline-block;
+      border: 1px solid var(--aux-text);
+      padding: 0px 4px;
+      border-radius: 3px;
+      background-color: rgba(255,255,255,0.1);
+      color: var(--text-color);
+      font-family: monospace;
+      font-size: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="arcade-container">
+    <!-- Left Side: Screen Area -->
+    <div id="screen-area">
+      <!-- Title Screen -->
+      <div id="title-screen" class="game-screen">
+        <img id="title-img" src="title.png" alt="電脳迷宮3D">
+        <div class="press-start">PRESS ENTER OR SPACE</div>
+        <div style="font-size: 12px; color: var(--aux-text); margin-top: 10px;">移動: WASD / 矢印キー  回転: A, D / 矢印左右</div>
+      </div>
+
+      <!-- Playing Screen -->
+      <div id="playing-screen" class="game-screen" style="display: none;">
+        <canvas id="game-canvas" width="640" height="480"></canvas>
+      </div>
+
+      <!-- Game Over Screen -->
+      <div id="game-over-screen" class="game-screen overlay-screen">
+        <div class="overlay-title over">SYSTEM FAILURE</div>
+        <div class="overlay-text">迷宮の闇に呑まれた... (時間切れ)</div>
+        <div class="retry-instruction">プレス <span class="key-btn">R</span> キーでリトライ</div>
+      </div>
+
+      <!-- Game Clear Screen -->
+      <div id="game-clear-screen" class="game-screen overlay-screen">
+        <div class="overlay-title clear">SYSTEM CLEARED</div>
+        <div id="clear-score-desc" class="overlay-text">スコア: 0000</div>
+        <div class="retry-instruction">プレス <span class="key-btn">R</span> キーでタイトルへ戻る</div>
+      </div>
+    </div>
+
+    <!-- Right Side: Sidebar -->
+    <div id="sidebar">
+      <!-- Logo & Title -->
+      <div class="panel-section">
+        <div class="game-logo">電脳迷宮3D</div>
+        <div class="game-subtitle">NEON MAZE</div>
+      </div>
+
+      <!-- Stats Panel -->
+      <div class="panel-section" style="flex-grow: 1;">
+        <div class="stat-label">Time Remaining</div>
+        <div id="stat-time" class="stat-value">90.0s</div>
+
+        <div class="stat-label">Score</div>
+        <div id="stat-score" class="stat-value highlight">0</div>
+
+        <div class="stat-label">Status</div>
+        <div id="stat-status" class="stat-value" style="color: var(--cyan); text-shadow: 0 0 6px var(--cyan);">READY</div>
+      </div>
+
+      <!-- Minimap Panel -->
+      <div class="panel-section">
+        <div class="stat-label" style="margin-bottom: 5px;">MAP OVERLAY</div>
+        <div id="minimap-container">
+          <canvas id="minimap-canvas" width="150" height="150"></canvas>
+        </div>
+      </div>
+
+      <!-- Controls Guide -->
+      <div class="panel-section">
+        <div class="stat-label" style="margin-bottom: 5px;">CONTROLS</div>
+        <div class="controls-guide">
+          <div><span class="key-btn">W</span>/<span class="key-btn">↑</span> : 前進</div>
+          <div><span class="key-btn">S</span>/<span class="key-btn">↓</span> : 後退</div>
+          <div><span class="key-btn">A</span>/<span class="key-btn">←</span> : 左回転</div>
+          <div><span class="key-btn">D</span>/<span class="key-btn">→</span> : 右回転</div>
+          <div style="margin-top: 5px;"><span class="key-btn">R</span> : リトライ/タイトルへ</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Game state setup
+    const GameState = {
+      TITLE: 'TITLE',
+      PLAYING: 'PLAYING',
+      GAMEOVER: 'GAMEOVER',
+      GAMECLEAR: 'GAMECLEAR'
+    };
+
+    let currentState = GameState.TITLE;
+    let score = 0;
+    const TIME_LIMIT = 90; // 90 seconds limit
+    let timeRemaining = TIME_LIMIT;
+    let lastTime = 0;
+
+    // Grid representation
+    // 0: Empty, 1: Neon Cyan wall, 2: Neon Magenta wall, 3: Amber wall, 4: Green Exit block
+    const mapWidth = 16;
+    const mapHeight = 16;
+    const map = [
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,0,2,0,0,0,0,0,0,0,0,3],
+      [1,0,3,3,3,0,2,0,1,1,1,1,1,1,0,3],
+      [1,0,3,0,0,0,0,0,0,0,0,0,0,1,0,3],
+      [1,0,3,0,2,2,2,2,2,2,2,0,0,1,0,3],
+      [1,0,0,0,2,0,0,0,0,0,2,0,1,1,0,3],
+      [1,1,1,0,2,0,3,3,3,0,2,0,0,0,0,3],
+      [1,0,0,0,2,0,3,4,3,0,2,2,2,2,0,3], // 4 is the green Exit block
+      [1,0,1,1,1,0,3,0,3,0,0,0,0,2,0,3],
+      [1,0,0,0,0,0,0,0,3,3,2,2,0,2,0,3],
+      [1,1,1,1,1,1,1,0,2,0,0,0,0,2,0,3],
+      [3,0,0,0,0,0,1,0,2,0,1,1,1,1,0,3],
+      [3,0,2,2,2,0,1,0,2,0,1,0,0,0,0,3],
+      [3,0,2,0,0,0,1,0,0,0,1,0,3,3,3,3],
+      [3,0,0,0,3,0,0,0,3,0,0,0,0,0,0,3],
+      [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+    ];
+
+    // Player position and direction vectors
+    let posX = 1.5;
+    let posY = 1.5;
+    let dirX = 1.0;
+    let dirY = 0.0;
+    let planeX = 0.0;
+    let planeY = 0.66; // 2D camera plane (FOV is ~66 degrees)
+
+    // DOM Elements
+    const screens = {
+      [GameState.TITLE]: document.getElementById('title-screen'),
+      [GameState.PLAYING]: document.getElementById('playing-screen'),
+      [GameState.GAMEOVER]: document.getElementById('game-over-screen'),
+      [GameState.GAMECLEAR]: document.getElementById('game-clear-screen')
+    };
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const minimapCanvas = document.getElementById('minimap-canvas');
+    const minimapCtx = minimapCanvas.getContext('2d');
+
+    const statTime = document.getElementById('stat-time');
+    const statScore = document.getElementById('stat-score');
+    const statStatus = document.getElementById('stat-status');
+    const clearScoreDesc = document.getElementById('clear-score-desc');
+
+    // Keyboard state
+    const keys = {};
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      keys[e.code] = true;
+
+      // Handle transitions
+      if (currentState === GameState.TITLE) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          startGame();
+        }
+      } else if (currentState === GameState.GAMEOVER) {
+        if (e.key.toLowerCase() === 'r') {
+          startGame();
+        }
+      } else if (currentState === GameState.GAMECLEAR) {
+        if (e.key.toLowerCase() === 'r') {
+          changeState(GameState.TITLE);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+      keys[e.code] = false;
+    });
+
+    function changeState(newState) {
+      currentState = newState;
+      Object.keys(screens).forEach(state => {
+        if (state === newState) {
+          screens[state].style.display = state === GameState.PLAYING ? 'block' : 'flex';
+        } else {
+          screens[state].style.display = 'none';
+        }
+      });
+
+      // Update HUD status text
+      if (newState === GameState.TITLE) {
+        statStatus.textContent = 'READY';
+        statStatus.style.color = 'var(--cyan)';
+        statStatus.style.textShadow = '0 0 6px var(--cyan)';
+      } else if (newState === GameState.PLAYING) {
+        statStatus.textContent = 'ACTIVE';
+        statStatus.style.color = 'var(--green)';
+        statStatus.style.textShadow = '0 0 6px var(--green)';
+      } else if (newState === GameState.GAMEOVER) {
+        statStatus.textContent = 'FAILED';
+        statStatus.style.color = 'var(--red)';
+        statStatus.style.textShadow = '0 0 6px var(--red)';
+      } else if (newState === GameState.GAMECLEAR) {
+        statStatus.textContent = 'CLEARED';
+        statStatus.style.color = 'var(--amber)';
+        statStatus.style.textShadow = '0 0 6px var(--amber)';
+      }
+    }
+
+    function startGame() {
+      // Reset player
+      posX = 1.5;
+      posY = 1.5;
+      dirX = 1.0;
+      dirY = 0.0;
+      planeX = 0.0;
+      planeY = 0.66;
+
+      score = 0;
+      timeRemaining = TIME_LIMIT;
+      lastTime = performance.now();
+      
+      changeState(GameState.PLAYING);
+      requestAnimationFrame(gameLoop);
+    }
+
+    function gameLoop(timestamp) {
+      if (currentState !== GameState.PLAYING) return;
+
+      const dt = Math.min((timestamp - lastTime) / 1000, 0.1); // cap dt to avoid teleports
+      lastTime = timestamp;
+
+      timeRemaining -= dt;
+      if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        statTime.textContent = '0.0s';
+        changeState(GameState.GAMEOVER);
+        return;
+      }
+
+      statTime.textContent = timeRemaining.toFixed(1) + 's';
+
+      // Score is based on time remaining
+      score = Math.floor(timeRemaining * 100);
+      statScore.textContent = score;
+
+      update(dt);
+      render3D();
+      renderMinimap();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Player bounding-box collision detection
+    const COLLISION_BUFFER = 0.25;
+    function canMoveTo(x, y) {
+      const checkPoints = [
+        { x: x - COLLISION_BUFFER, y: y - COLLISION_BUFFER },
+        { x: x + COLLISION_BUFFER, y: y - COLLISION_BUFFER },
+        { x: x - COLLISION_BUFFER, y: y + COLLISION_BUFFER },
+        { x: x + COLLISION_BUFFER, y: y + COLLISION_BUFFER }
+      ];
+      
+      for (const pt of checkPoints) {
+        const mx = Math.floor(pt.x);
+        const my = Math.floor(pt.y);
+        
+        if (mx < 0 || mx >= mapWidth || my < 0 || my >= mapHeight) return false;
+        
+        const tile = map[my][mx];
+        // Wall values block movement. 0 and 4 (Goal) do not block movement.
+        if (tile !== 0 && tile !== 4) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function update(dt) {
+      const moveSpeed = dt * 3.5; // units per second
+      const rotSpeed = dt * 2.5;  // radians per second
+
+      // Turn Right
+      if (keys['d'] || keys['arrowright']) {
+        const oldDirX = dirX;
+        dirX = dirX * Math.cos(rotSpeed) - dirY * Math.sin(rotSpeed);
+        dirY = oldDirX * Math.sin(rotSpeed) + dirY * Math.cos(rotSpeed);
+        const oldPlaneX = planeX;
+        planeX = planeX * Math.cos(rotSpeed) - planeY * Math.sin(rotSpeed);
+        planeY = oldPlaneX * Math.sin(rotSpeed) + planeY * Math.cos(rotSpeed);
+      }
+      // Turn Left
+      if (keys['a'] || keys['arrowleft']) {
+        const oldDirX = dirX;
+        dirX = dirX * Math.cos(-rotSpeed) - dirY * Math.sin(-rotSpeed);
+        dirY = oldDirX * Math.sin(-rotSpeed) + dirY * Math.cos(-rotSpeed);
+        const oldPlaneX = planeX;
+        planeX = planeX * Math.cos(-rotSpeed) - planeY * Math.sin(-rotSpeed);
+        planeY = oldPlaneX * Math.sin(-rotSpeed) + planeY * Math.cos(-rotSpeed);
+      }
+      // Move Forward
+      if (keys['w'] || keys['arrowup']) {
+        const newX = posX + dirX * moveSpeed;
+        const newY = posY + dirY * moveSpeed;
+        if (canMoveTo(newX, posY)) posX = newX;
+        if (canMoveTo(posX, newY)) posY = newY;
+      }
+      // Move Backward
+      if (keys['s'] || keys['arrowdown']) {
+        const newX = posX - dirX * moveSpeed;
+        const newY = posY - dirY * moveSpeed;
+        if (canMoveTo(newX, posY)) posX = newX;
+        if (canMoveTo(posX, newY)) posY = newY;
+      }
+
+      // Check exit block collision (when center of player enters the exit block)
+      const currentTile = map[Math.floor(posY)][Math.floor(posX)];
+      if (currentTile === 4) {
+        clearScoreDesc.textContent = `スコア: ${score}`;
+        changeState(GameState.GAMECLEAR);
+      }
+    }
+
+    function render3D() {
+      const w = canvas.width;
+      const h = canvas.height;
+
+      // 1. Draw Ceiling and Floor
+      // Ceiling: dark background
+      ctx.fillStyle = '#07081a';
+      ctx.fillRect(0, 0, w, h / 2);
+      // Floor: slightly lighter panel background
+      ctx.fillStyle = '#10122b';
+      ctx.fillRect(0, h / 2, w, h / 2);
+
+      // 2. Raycasting Wall Projection
+      for (let x = 0; x < w; x++) {
+        // Calculate ray position and direction
+        const cameraX = 2 * x / w - 1; // x-coordinate in camera space
+        const rayDirX = dirX + planeX * cameraX;
+        const rayDirY = dirY + planeY * cameraX;
+
+        // Which box of the map we're in
+        let mapX = Math.floor(posX);
+        let mapY = Math.floor(posY);
+
+        // Length of ray from current position to next x or y-side
+        let sideDistX;
+        let sideDistY;
+
+        // Length of ray from one x or y-side to next x or y-side
+        const deltaDistX = (rayDirX === 0) ? Infinity : Math.abs(1 / rayDirX);
+        const deltaDistY = (rayDirY === 0) ? Infinity : Math.abs(1 / rayDirY);
+        let perpWallDist;
+
+        // What direction to step in x or y-direction (either +1 or -1)
+        let stepX;
+        let stepY;
+
+        let hit = 0; // was there a wall hit?
+        let side; // was a NS or a EW wall hit?
+
+        // Calculate step and initial sideDist
+        if (rayDirX < 0) {
+          stepX = -1;
+          sideDistX = (posX - mapX) * deltaDistX;
+        } else {
+          stepX = 1;
+          sideDistX = (mapX + 1.0 - posX) * deltaDistX;
+        }
+        if (rayDirY < 0) {
+          stepY = -1;
+          sideDistY = (posY - mapY) * deltaDistY;
+        } else {
+          stepY = 1;
+          sideDistY = (mapY + 1.0 - posY) * deltaDistY;
+        }
+
+        // Perform DDA
+        while (hit === 0) {
+          // Jump to next map square, either in x-direction, or in y-direction
+          if (sideDistX < sideDistY) {
+            sideDistX += deltaDistX;
+            mapX += stepX;
+            side = 0;
+          } else {
+            sideDistY += deltaDistY;
+            mapY += stepY;
+            side = 1;
+          }
+          
+          // Check out of bounds to avoid error
+          if (mapX < 0 || mapX >= mapWidth || mapY < 0 || mapY >= mapHeight) {
+            break;
+          }
+
+          // Check if ray hit a wall
+          if (map[mapY][mapX] > 0) hit = 1;
+        }
+
+        // Check if map is valid
+        if (mapX >= 0 && mapX < mapWidth && mapY >= 0 && mapY < mapHeight && hit === 1) {
+          // Calculate distance projected on camera direction
+          if (side === 0) {
+            perpWallDist = (mapX - posX + (1 - stepX) / 2) / rayDirX;
+          } else {
+            perpWallDist = (mapY - posY + (1 - stepY) / 2) / rayDirY;
+          }
+
+          // Avoid division by zero
+          perpWallDist = Math.max(perpWallDist, 0.01);
+
+          // Calculate height of line to draw on screen
+          const lineHeight = Math.floor(h / perpWallDist);
+
+          // Calculate lowest and highest pixel to fill in current stripe
+          let drawStart = -lineHeight / 2 + h / 2;
+          if (drawStart < 0) drawStart = 0;
+          let drawEnd = lineHeight / 2 + h / 2;
+          if (drawEnd >= h) drawEnd = h - 1;
+
+          // Wall colors:
+          // 1: Neon Cyan (#22e0ff), 2: Neon Magenta (#ff2bd6), 3: Amber (#ffc233), 4: Green Goal (#3dffa0)
+          let color;
+          const tile = map[mapY][mapX];
+          
+          if (tile === 1) {
+            color = side === 1 ? '#1170aa' : '#22e0ff'; // Cyan
+          } else if (tile === 2) {
+            color = side === 1 ? '#aa158e' : '#ff2bd6'; // Magenta
+          } else if (tile === 3) {
+            color = side === 1 ? '#aa801a' : '#ffc233'; // Amber
+          } else if (tile === 4) {
+            color = side === 1 ? '#1e8050' : '#3dffa0'; // Green Goal
+          } else {
+            color = '#8e93c4';
+          }
+
+          // Draw the vertical wall stripe
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, drawStart);
+          ctx.lineTo(x, drawEnd);
+          ctx.stroke();
+
+          // Add a subtle grid/wireframe lines on top/bottom of walls for high-tech look
+          if (lineHeight < h) {
+            ctx.fillStyle = side === 1 ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0)';
+            ctx.fillRect(x, drawStart, 1, drawEnd - drawStart);
+          }
+        }
+      }
+    }
+
+    function renderMinimap() {
+      const w = minimapCanvas.width;
+      const h = minimapCanvas.height;
+      const cellW = w / mapWidth;
+      const cellH = h / mapHeight;
+
+      // Clear minimap
+      minimapCtx.fillStyle = '#07081a';
+      minimapCtx.fillRect(0, 0, w, h);
+
+      // Draw map grid
+      for (let y = 0; y < mapHeight; y++) {
+        for (let x = 0; x < mapWidth; x++) {
+          const tile = map[y][x];
+          if (tile > 0) {
+            if (tile === 1) {
+              minimapCtx.fillStyle = 'rgba(34, 224, 255, 0.4)'; // Cyan
+            } else if (tile === 2) {
+              minimapCtx.fillStyle = 'rgba(255, 43, 214, 0.4)'; // Magenta
+            } else if (tile === 3) {
+              minimapCtx.fillStyle = 'rgba(255, 194, 51, 0.4)'; // Amber
+            } else if (tile === 4) {
+              minimapCtx.fillStyle = 'rgba(61, 255, 160, 0.8)'; // Goal
+            }
+            minimapCtx.fillRect(x * cellW, y * cellH, cellW - 1, cellH - 1);
+          } else {
+            minimapCtx.fillStyle = '#10122b';
+            minimapCtx.fillRect(x * cellW, y * cellH, cellW - 1, cellH - 1);
+          }
+        }
+      }
+
+      // Draw player position and orientation
+      const px = posX * cellW;
+      const py = posY * cellH;
+
+      // Player dot (Red #ff3b5c to stand out clearly)
+      minimapCtx.fillStyle = '#ff3b5c';
+      minimapCtx.beginPath();
+      minimapCtx.arc(px, py, 3.5, 0, 2 * Math.PI);
+      minimapCtx.fill();
+
+      // Direction line
+      minimapCtx.strokeStyle = '#3dffa0';
+      minimapCtx.lineWidth = 2;
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(px, py);
+      minimapCtx.lineTo(px + dirX * 8, py + dirY * 8);
+      minimapCtx.stroke();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "mission": "縁日を サブエージェントで建設せよ",
+  "model": "Gemini 3.5 Flash",
+  "cost": null,
+  "games": [
+    { "id": "pong",        "name": "PONG",              "agent": "agent-02" },
+    { "id": "snake",       "name": "SNAKE.EXE",         "agent": "agent-03" },
+    { "id": "breakout",    "name": "ブロック崩し NEON", "agent": "agent-04" },
+    { "id": "memory",      "name": "神経衰弱",          "agent": "agent-05" },
+    { "id": "2048",        "name": "2048 風パズル",     "agent": "agent-06" },
+    { "id": "minesweeper", "name": "マインスイーパ",    "agent": "agent-07" },
+    { "id": "flappy",      "name": "フラッピー雲",      "agent": "agent-08" },
+    { "id": "tetris",      "name": "ブロック落とし",    "agent": "agent-09" },
+    { "id": "shooter",     "name": "縦シュー STARFALL", "agent": "agent-10" },
+    { "id": "maze3d",      "name": "電脳迷宮3D",        "agent": "agent-11" },
+    { "id": "bugsmash",    "name": "バグスマッシュ",    "agent": "agent-12" },
+    { "id": "taiko",       "name": "リズム太鼓",        "agent": "agent-13" }
+  ]
+}
